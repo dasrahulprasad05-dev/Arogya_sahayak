@@ -5,13 +5,13 @@ import {
 /* ---------- Marquee Badges ---------- */
 export const marqueeItems = [
   'AI Symptom Checker',
-  '18+ Clinical Predictors',
+  '28+ Clinical Predictors',
   'Offline-First Architecture',
-  '5 CNN Scanners',
+  '10 CNN Scanners',
   '3 Languages Supported',
-  'HIPAA Compliant Privacy',
-  'Edge WebAssembly Acceleration',
-  'Gemini AI Powered',
+  'Privacy by Design',
+  'Auto-Updating PWA App',
+  'Groq LPU & LLaMA 3.1',
   'IndexedDB Sync Engine',
   'TensorFlow.js On-Device',
 ];
@@ -26,9 +26,9 @@ export const floatingMetrics = [
 
 /* ---------- Stats ---------- */
 export const stats = [
-  { label: 'AI Predictors', value: 18, suffix: '+', gradient: 'from-purple-600 to-indigo-600 dark:from-purple-400 dark:to-indigo-400' },
+  { label: 'AI Predictors', value: 28, suffix: '+', gradient: 'from-purple-600 to-indigo-600 dark:from-purple-400 dark:to-indigo-400' },
   { label: 'Wellness Trackers', value: 13, suffix: '', gradient: 'from-indigo-600 to-cyan-600 dark:from-indigo-400 dark:to-cyan-400' },
-  { label: 'CNN Scanners', value: 5, suffix: '', gradient: 'from-cyan-600 to-rose-600 dark:from-cyan-400 dark:to-rose-400' },
+  { label: 'CNN Scanners', value: 10, suffix: '', gradient: 'from-cyan-600 to-rose-600 dark:from-cyan-400 dark:to-rose-400' },
   { label: 'Supported Languages', value: 3, suffix: '', gradient: 'from-rose-600 to-purple-600 dark:from-rose-400 dark:to-purple-400' },
 ];
 

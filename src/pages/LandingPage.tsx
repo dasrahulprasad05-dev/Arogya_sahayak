@@ -12,8 +12,9 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import {
-  ArrowRight, Sun, Moon, Globe, Check, Lock, HeartPulse, Phone, Mail
+  ArrowRight, Sun, Moon, Globe, Check, Lock, HeartPulse, Phone, Mail, Download
 } from 'lucide-react';
+import { usePWA } from '../context/PWAContext';
 
 const GithubIcon = ({ className }: { className?: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -125,6 +126,7 @@ const LandingPage: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
+  const { isInstalled, openDownloadModal } = usePWA();
 
   const heroRef = useRef<HTMLElement>(null);
 
@@ -223,10 +225,19 @@ const LandingPage: React.FC = () => {
               </AnimatePresence>
             </motion.button>
 
+            <button
+              onClick={openDownloadModal}
+              className="inline-flex items-center gap-1.5 glass-card border border-purple-500/30 text-purple-700 dark:text-purple-300 font-bold py-2 px-3 sm:px-4 rounded-xl text-xs hover:bg-purple-500/10 transition-all touch-target"
+              aria-label="Download App"
+            >
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">{isInstalled ? 'App Ready' : 'Download App'}</span>
+            </button>
+
             <MagneticButton>
               <Link
                 to={isAuthenticated ? '/dashboard' : '/login'}
-                className="inline-block bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold py-2 px-5 rounded-xl text-xs transition-all shadow-md shadow-purple-500/20 dark:shadow-purple-500/10"
+                className="inline-block bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold py-2 px-4 sm:px-5 rounded-xl text-xs transition-all shadow-md shadow-purple-500/20 dark:shadow-purple-500/10"
               >
                 {isAuthenticated ? t('nav.dashboard') : t('btn.login')}
               </Link>
@@ -297,9 +308,19 @@ const LandingPage: React.FC = () => {
               </MagneticButton>
 
               <MagneticButton strength={0.3}>
+                <button
+                  onClick={openDownloadModal}
+                  className="inline-flex items-center justify-center gap-2 glass-card border border-purple-500/30 font-bold py-3.5 px-7 rounded-xl text-purple-700 dark:text-purple-300 transition-all touch-target text-sm hover:shadow-lg hover:bg-purple-500/10"
+                >
+                  <Download className="w-4 h-4 shrink-0" />
+                  <span>{isInstalled ? 'App Installed' : 'Download App'}</span>
+                </button>
+              </MagneticButton>
+
+              <MagneticButton strength={0.3}>
                 <a
                   href="#features"
-                  className="inline-flex glass-card font-bold py-3.5 px-9 rounded-xl text-slate-800 dark:text-slate-200 transition-all touch-target text-sm hover:shadow-lg"
+                  className="inline-flex glass-card font-bold py-3.5 px-7 rounded-xl text-slate-800 dark:text-slate-200 transition-all touch-target text-sm hover:shadow-lg"
                 >
                   Learn More
                 </a>

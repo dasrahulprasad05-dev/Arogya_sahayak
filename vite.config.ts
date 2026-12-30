@@ -7,20 +7,26 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons.svg'],
+      includeAssets: ['favicon.png', 'favicon.ico', 'apple-touch-icon.png', 'logo.png', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
-        name: 'Aarogya Sahayak',
-        short_name: 'Aarogya',
-        description: 'AI Multilingual Preventive Health Companion',
-        theme_color: '#0d9488',
-        background_color: '#ffffff',
+        id: '/',
+        name: 'Arogya Sahayak',
+        short_name: 'Arogya Sahayak',
+        description: 'AI-Powered Multilingual, Offline-First Preventive Health Companion for India',
+        start_url: '/',
+        scope: '/',
+        theme_color: '#6d28d9',
+        background_color: '#030310',
         display: 'standalone',
-        orientation: 'portrait',
+        display_override: ['standalone', 'minimal-ui'],
+        orientation: 'portrait-primary',
+        categories: ['medical', 'health', 'lifestyle'],
         icons: [
           {
             src: 'pwa-192x192.png',
             sizes: '192x192',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any'
           },
           {
             src: 'pwa-512x512.png',
@@ -28,9 +34,40 @@ export default defineConfig({
             type: 'image/png',
             purpose: 'any maskable'
           }
+        ],
+        shortcuts: [
+          {
+            name: 'AI Health Chat',
+            short_name: 'AI Chat',
+            url: '/chat',
+            icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }]
+          },
+          {
+            name: 'Camera Scan',
+            short_name: 'Scan',
+            url: '/scan',
+            icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }]
+          },
+          {
+            name: 'AI Predictors',
+            short_name: 'Predictors',
+            url: '/predictors',
+            icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }]
+          },
+          {
+            name: 'Find a Doctor',
+            short_name: 'Doctors',
+            url: '/doctors',
+            icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }]
+          }
         ]
       },
       workbox: {
+        clientsClaim: true,
+        skipWaiting: true,
+        cleanupOutdatedCaches: true,
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//, /^\/models\//],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*\.supabase\.co\/rest\/v1\/.*/i,

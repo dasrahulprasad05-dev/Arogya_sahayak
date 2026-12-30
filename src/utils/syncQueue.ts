@@ -13,6 +13,9 @@ export interface SyncItem {
 
 const QUEUE_KEY = 'arogya_sync_queue';
 const LOCAL_HISTORY_KEY = 'arogya_local_history';
+const MAX_HISTORY_ITEMS = 500;
+const MAX_QUEUE_ITEMS = 500;
+const SYNC_BATCH_SIZE = 50; // Chunked upserts protect Supabase during 1,000-user reconnect spikes
 
 // --- Backoff state ---
 let currentBackoffMs = 0;
@@ -20,6 +23,14 @@ const BACKOFF_BASE = 1000;     // 1 second
 const BACKOFF_MAX = 60_000;    // 60 seconds cap
 let backoffTimer: ReturnType<typeof setTimeout> | null = null;
 let syncInProgress = false;
+
+function safeSetItem(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (e) {
+    console.error(`Error saving ${key} to localStorage`, e);
+  }
+}
 
 // Get items currently in sync queue
 export function getSyncQueue(): SyncItem[] {
@@ -64,17 +75,20 @@ export function enqueueLog(type: string, value: any, userId: string) {
     user_id: userId
   };
 
-  // 1. Save to local history (capped at 500 entries to prevent localStorage overflow)
+  // 1. Save to local history (capped at MAX_HISTORY_ITEMS to prevent localStorage overflow)
   const history = getLocalHistory();
   history.unshift(item); // Newest first
-  if (history.length > 500) history.length = 500;
+  if (history.length > MAX_HISTORY_ITEMS) history.length = MAX_HISTORY_ITEMS;
   saveLocalHistory(history);
 
-  // 2. Add to sync queue if it's not a temporary/bypass user
+  // 2. Add to sync queue (capped at MAX_QUEUE_ITEMS) if it's not a temporary/bypass user
   if (userId !== '00000000-0000-0000-0000-000000000000') {
     const queue = getSyncQueue();
     queue.push(item);
-    localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+    if (queue.length > MAX_QUEUE_ITEMS) {
+      queue.splice(0, queue.length - MAX_QUEUE_ITEMS);
+    }
+    safeSetItem(QUEUE_KEY, JSON.stringify(queue));
     
     // 3. Attempt sync immediately
     triggerSync();
@@ -93,23 +107,25 @@ function resetBackoff() {
   }
 }
 
-// Increase backoff on failure (exponential: 1s → 2s → 4s → 8s → 16s → 32s → 60s cap)
+// Increase backoff on failure with random jitter (prevents thundering herd under 1,000+ users)
 function increaseBackoff() {
   if (currentBackoffMs === 0) {
     currentBackoffMs = BACKOFF_BASE;
   } else {
     currentBackoffMs = Math.min(currentBackoffMs * 2, BACKOFF_MAX);
   }
-  console.log(`Sync backoff: retrying in ${currentBackoffMs / 1000}s`);
+  const jitter = 0.5 + Math.random(); // 0.5x to 1.5x spread
+  const delayMs = Math.round(currentBackoffMs * jitter);
+  console.log(`Sync backoff: retrying in ${(delayMs / 1000).toFixed(1)}s`);
   
   // Schedule retry
   if (backoffTimer) clearTimeout(backoffTimer);
   backoffTimer = setTimeout(() => {
     triggerSync();
-  }, currentBackoffMs);
+  }, delayMs);
 }
 
-// Process the sync queue with idempotency + per-item isolation
+// Process the sync queue in chunks with idempotency + per-item isolation
 export async function triggerSync(): Promise<boolean> {
   if (!navigator.onLine) {
     console.log('App is offline. Sync deferred.');
@@ -126,54 +142,63 @@ export async function triggerSync(): Promise<boolean> {
     return true;
   }
 
-  console.log(`Attempting to sync ${queue.length} logs to Supabase...`);
+  console.log(`Attempting to sync ${queue.length} logs to Supabase in batches of ${SYNC_BATCH_SIZE}...`);
+
+  const remaining: SyncItem[] = [];
+  let hadTransientError = false;
 
   try {
-    // 🔒 IDEMPOTENT: Use upsert with client-generated UUID as conflict key
-    // If insert succeeded but response was lost, re-sending won't create duplicates
-    const { error } = await supabase
-      .from('health_logs')
-      .upsert(
-        queue.map(item => ({
-          id: item.id,
-          user_id: item.user_id,
-          type: item.type,
-          value: item.value,
-          logged_at: item.logged_at || item.created_at  // backward compat
-        })),
-        { onConflict: 'id', ignoreDuplicates: true }
-      );
+    for (let i = 0; i < queue.length; i += SYNC_BATCH_SIZE) {
+      const batch = queue.slice(i, i + SYNC_BATCH_SIZE);
 
-    if (error) {
-      // If table doesn't exist or structural DB error
-      if (error.code === '42P01') {
-        console.warn('health_logs table does not exist in Supabase database. Please create it.');
-        // Clear queue to prevent loop blockages in frontend dev mode
-        localStorage.setItem(QUEUE_KEY, JSON.stringify([]));
-        window.dispatchEvent(new Event('arogya_sync_status'));
-        syncInProgress = false;
-        return true;
+      // 🔒 IDEMPOTENT: Use upsert with client-generated UUID as conflict key
+      const { error } = await supabase
+        .from('health_logs')
+        .upsert(
+          batch.map(item => ({
+            id: item.id,
+            user_id: item.user_id,
+            type: item.type,
+            value: item.value,
+            logged_at: item.logged_at || item.created_at
+          })),
+          { onConflict: 'id', ignoreDuplicates: true }
+        );
+
+      if (error) {
+        if (error.code === '42P01') {
+          console.warn('health_logs table does not exist in Supabase database. Please create it.');
+          safeSetItem(QUEUE_KEY, JSON.stringify([]));
+          window.dispatchEvent(new Event('arogya_sync_status'));
+          syncInProgress = false;
+          return true;
+        }
+
+        if (error.code === '23514') {
+          console.warn('Some items failed CHECK constraint. Attempting per-item sync...');
+          const failedBatch = await syncPerItem(batch);
+          remaining.push(...failedBatch);
+          continue;
+        }
+
+        console.warn('Supabase sync error:', error.message);
+        remaining.push(...queue.slice(i));
+        hadTransientError = true;
+        break;
       }
+    }
 
-      // Check constraint violation — isolate bad items
-      if (error.code === '23514') {
-        console.warn('Some items failed CHECK constraint. Attempting per-item sync...');
-        await syncPerItem(queue);
-        syncInProgress = false;
-        return true;
-      }
+    safeSetItem(QUEUE_KEY, JSON.stringify(remaining));
+    window.dispatchEvent(new Event('arogya_sync_status'));
 
-      console.warn('Supabase sync error:', error.message);
+    if (hadTransientError) {
       increaseBackoff();
       syncInProgress = false;
       return false;
     }
 
-    // Success! Empty the queue and reset backoff
-    localStorage.setItem(QUEUE_KEY, JSON.stringify([]));
     resetBackoff();
     console.log('Sync completed successfully.');
-    window.dispatchEvent(new Event('arogya_sync_status'));
     syncInProgress = false;
     return true;
   } catch (err) {
@@ -185,10 +210,10 @@ export async function triggerSync(): Promise<boolean> {
 }
 
 // Per-item sync fallback — one bad item shouldn't block the whole batch
-async function syncPerItem(queue: SyncItem[]) {
+async function syncPerItem(batch: SyncItem[]): Promise<SyncItem[]> {
   const failedItems: SyncItem[] = [];
 
-  for (const item of queue) {
+  for (const item of batch) {
     try {
       const { error } = await supabase
         .from('health_logs')
@@ -213,15 +238,12 @@ async function syncPerItem(queue: SyncItem[]) {
     }
   }
 
-  // Keep only failed items in queue
-  localStorage.setItem(QUEUE_KEY, JSON.stringify(failedItems));
-  
-  const synced = queue.length - failedItems.length;
+  const synced = batch.length - failedItems.length;
   if (synced > 0) {
-    console.log(`Per-item sync: ${synced}/${queue.length} synced, ${failedItems.length} failed.`);
+    console.log(`Per-item sync: ${synced}/${batch.length} synced, ${failedItems.length} failed.`);
   }
-  
-  window.dispatchEvent(new Event('arogya_sync_status'));
+
+  return failedItems;
 }
 
 // Register global event listeners

@@ -9,6 +9,9 @@ import { ThemeProvider } from './context/ThemeContext';
 import { HealthReadProvider } from './context/HealthReadContext';
 import { HealthDispatchProvider } from './context/HealthDispatchContext';
 import { FamilyProvider } from './context/FamilyContext';
+import { PWAProvider } from './context/PWAContext';
+import DownloadAppModal from './components/pwa/DownloadAppModal';
+import UpdateBanner from './components/pwa/UpdateBanner';
 
 // Error Boundary & Layout
 import RouteErrorBoundary from './components/layout/RouteErrorBoundary';
@@ -85,11 +88,14 @@ const ReviewForm = lazy(() => import('./pages/doctors/ReviewForm'));
 const DoctorDashboard = lazy(() => import('./pages/doctor-dashboard/DoctorDashboard'));
 const QRScanner = lazy(() => import('./pages/doctor-dashboard/QRScanner'));
 
-// Setup react-query client
+// Setup react-query client tuned for 1,000+ concurrent users (reduces duplicate API calls)
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
+      staleTime: 2 * 60 * 1000,
+      gcTime: 10 * 60 * 1000,
       refetchOnWindowFocus: false,
+      refetchOnReconnect: true,
       retry: 1
     }
   }
@@ -159,6 +165,7 @@ const App: React.FC = () => {
             <HealthReadProvider>
               <HealthDispatchProvider>
                 <FamilyProvider>
+                <PWAProvider>
                 <BrowserRouter>
                   <Suspense fallback={<div className="p-8 text-center text-primary font-bold">Initializing Router...</div>}>
                     <Routes>
@@ -415,7 +422,10 @@ const App: React.FC = () => {
                   </Suspense>
                   <FloatingChatButton />
                   <WelcomeCards />
+                  <UpdateBanner />
+                  <DownloadAppModal />
                 </BrowserRouter>
+                </PWAProvider>
                 </FamilyProvider>
               </HealthDispatchProvider>
             </HealthReadProvider>
