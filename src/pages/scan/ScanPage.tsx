@@ -124,7 +124,7 @@ const ScanPage: React.FC = () => {
       // Merge LLM narrative with clinical guidelines
       const finalResult: PredictionData = {
         ...data,
-        risk: isSafetyGatePassed ? (data.risk || clinicalAssessment.risk) : 'Insufficient Data',
+        risk: isSafetyGatePassed ? (data?.risk || clinicalAssessment.risk) : 'Insufficient Data',
         confidence: blendedPct,
         safetyGateStatus,
         heatmapUrl: cnnResult.gradCam?.heatmapDataUrl,
@@ -140,7 +140,7 @@ const ScanPage: React.FC = () => {
           `Condition Evaluated: ${clinicalAssessment.clinicalProfile.conditionName}`,
           `Suspected Visual Finding: ${cnnResult.label}`,
           `Clinical Pathology: ${clinicalAssessment.clinicalProfile.pathologySummary}`,
-          ...(data.reasoning || []).filter((r: string) => !r.includes('Local MobileNet')),
+          ...(data?.reasoning || []).filter((r: string) => !r.includes('Local MobileNet')),
           `Grad-CAM: Saliency activation hotspot localized across feature tensor.`,
           !isSafetyGatePassed 
             ? `⚠️ Safety Gate Note: Saliency activation is near classification threshold.` 
@@ -148,12 +148,12 @@ const ScanPage: React.FC = () => {
         ],
         recommendations: [
           ...clinicalAssessment.clinicalProfile.actionablePrecautions,
-          ...(data.recommendations || []).slice(0, 2),
+          ...(data?.recommendations || []).slice(0, 2),
           `🩺 Specialist Referral: Schedule an appointment with a ${clinicalAssessment.clinicalProfile.recommendedSpecialist}.`,
           `🧪 Confirmatory Tests: ${clinicalAssessment.clinicalProfile.confirmatoryTests.join(', ')}.`
         ],
-        urgency: data.urgency || clinicalAssessment.urgency,
-        disclaimer: data.disclaimer || clinicalAssessment.disclaimer,
+        urgency: data?.urgency || clinicalAssessment.urgency,
+        disclaimer: data?.disclaimer || clinicalAssessment.disclaimer,
         computedBy: 'server_rules_ml'
       };
 

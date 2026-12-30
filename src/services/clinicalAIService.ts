@@ -442,10 +442,14 @@ JSON Schema:
         } catch {
           const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
           if (jsonMatch) {
-            parsed = JSON.parse(jsonMatch[0]);
+            try {
+              parsed = JSON.parse(jsonMatch[0]);
+            } catch {
+              parsed = null;
+            }
           }
         }
-        if (parsed.content && Array.isArray(parsed.recommendations)) {
+        if (parsed?.content && Array.isArray(parsed.recommendations)) {
           return {
             content: parsed.content,
             confidence: parsed.confidence || 0.90,

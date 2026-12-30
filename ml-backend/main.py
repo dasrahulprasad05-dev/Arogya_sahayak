@@ -129,11 +129,13 @@ async def ocr_prescription(request: PrescriptionOCRRequest):
         {"name": "Cetirizine", "dosage": "10mg", "frequency": "Once daily at night", "time": "21:00", "purpose": "Allergy & Cold relief"}
     ]
     
-    # If text is provided, find matching medicines
+    # If text is provided, find matching medicines (ignore punctuation & short tokens like "&", "/")
     if text_to_parse:
+        import re
         t_lower = text_to_parse.lower()
         for med in common_meds:
-            if any(term in t_lower for term in med["name"].lower().split()):
+            terms = [t for t in re.findall(r"[a-z]+", med["name"].lower()) if len(t) >= 3]
+            if any(re.search(rf"\b{re.escape(term)}\b", t_lower) for term in terms):
                 medicines.append(med)
                 
     if not medicines:

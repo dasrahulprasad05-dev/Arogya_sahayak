@@ -62,8 +62,20 @@ Inputs: ${JSON.stringify(inputs)}`;
         .replace(/\s*```$/i, '')
         .trim();
 
-      const parsed = JSON.parse(cleaned);
-      if (parsed.risk && Array.isArray(parsed.reasoning) && Array.isArray(parsed.recommendations)) {
+      let parsed: any = null;
+      try {
+        parsed = JSON.parse(cleaned);
+      } catch {
+        const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          try {
+            parsed = JSON.parse(jsonMatch[0]);
+          } catch {
+            parsed = null;
+          }
+        }
+      }
+      if (parsed?.risk && Array.isArray(parsed.reasoning) && Array.isArray(parsed.recommendations)) {
         return {
           ...parsed,
           computedBy: 'llm_narrative',
